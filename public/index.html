@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Perguntas e Respostas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      :root { --bg:#0f172a; --card:#111827; --muted:#9ca3af; --text:#e5e7eb; --primary:#22d3ee; --ok:#22c55e; --err:#ef4444 }
+      * { box-sizing: border-box }
+      body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background:linear-gradient(180deg,#0b1220,#0f172a 30%); color:var(--text) }
+      .container { max-width: 1100px; margin: 24px auto; padding: 0 16px }
+      header { display:flex; align-items:center; justify-content:space-between; margin-bottom: 16px }
+      h1 { font-size: 20px; margin:0; letter-spacing:.2px }
+      .card { background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.3); backdrop-filter: blur(4px); }
+      .tabs { display:flex; gap:8px; margin-bottom: 12px }
+      .tab { padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:transparent; color:var(--text); cursor:pointer }
+      .tab.active { background: linear-gradient(180deg, #0ea5e9, #06b6d4); color:#00121a; font-weight:700; border:none }
+      .grid { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:16px }
+      .field { display:flex; flex-direction:column; gap:8px; margin-bottom: 12px }
+      input, textarea, select, button { border: 1px solid rgba(255,255,255,.1); background: #0b1220; color: var(--text); border-radius: 10px; padding:10px 12px; font-size:14px }
+      button { background: linear-gradient(180deg, #0ea5e9, #06b6d4); border:none; color:#00121a; font-weight:700; cursor:pointer }
+      button.secondary { background:transparent; color:var(--text); border:1px solid rgba(255,255,255,.15) }
+      .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+      .answers { display:flex; flex-direction:column; gap:8px }
+      .question { padding:12px; border:1px dashed rgba(255,255,255,.1); border-radius:10px }
+      .list { display:flex; flex-direction:column; gap:8px; max-height:280px; overflow:auto }
+      .answer-btn { display:block; width:100%; text-align:left; padding:10px 12px; margin-top:6px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.03); cursor:pointer; color:#fff }
+      .answer-btn.correct { border-color: rgba(34,197,94,.6); background: rgba(34,197,94,.08) }
+      .answer-btn.wrong { border-color: rgba(239,68,68,.6); background: rgba(239,68,68,.08) }
+      .progress { height: 8px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden }
+      .progress > div { height:100%; background: linear-gradient(90deg,#06b6d4,#22c55e); width:0% }
+      /* Modal de resultado */
+      .modal-backdrop { position:fixed; inset:0; background: rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:16px; z-index:50 }
+      .modal { width:100%; max-width:420px; background:#0b1220; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:16px; text-align:center }
+      .modal h3 { margin-top:0 }
+      .modal p { margin:8px 0 16px }
+      @media (max-width: 1000px) { .grid { grid-template-columns: 1fr } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Perguntas e Respostas</h1>
+        <div class="pill" id="status">Conectando...</div>
+      </header>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="play">Jogar</button>
+        <button class="tab" data-tab="manage">Cadastro</button>
+        <button class="tab" data-tab="lookup">Consultar</button>
+      </div>
+
+      <section id="tab-play" class="card">
+        <div class="grid">
+          <div>
+            <h3>Escolher Usuário</h3>
+            <div class="row">
+              <select id="userSelect"></select>
+              <button class="secondary" id="reloadUsers">Atualizar</button>
+            </div>
+            <div class="muted" id="selectedUserInfo"></div>
+            <div class="row" style="margin-top:8px">
+              <button id="startAttempt">Iniciar Tentativa</button>
+              <button class="secondary" id="getScore">Ver Pontuação</button>
+            </div>
+            <div class="row muted" id="attemptInfo"></div>
+          </div>
+          <div>
+            <h3>Perguntas</h3>
+            <div class="list" id="qlist"></div>
+            <div class="progress" style="margin-top:8px"><div id="progressBar"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-manage" class="card" style="display:none">
+        <div class="grid">
+          <div>
+            <h3>Cadastrar Usuário</h3>
+            <div class="row">
+              <input id="userName" placeholder="Nome" />
+              <button id="createUser">Criar</button>
+            </div>
+          </div>
+          <div>
+            <h3>Criar Pergunta</h3>
+            <div class="field">
+              <label>Texto da pergunta</label>
+              <input id="qText" placeholder="Ex: Quanto é 2 + 2?" />
+            </div>
+            <div class="answers" id="answers"></div>
+            <div class="row">
+              <button class="secondary" id="addAnswer">+ Alternativa</button>
+              <button id="createQuestion">Criar Pergunta</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-lookup" class="card" style="display:none">
+        <div class="grid">
+          <div>
+            <h3>Consultar Usuário</h3>
+            <div class="row">
+              <select id="lookupUser"></select>
+              <button class="secondary" id="loadUserAttempts">Ver Tentativas</button>
+            </div>
+            <div class="list" id="attemptList"></div>
+          </div>
+          <div>
+            <h3>Ranking</h3>
+            <div class="list" id="ranking"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        Interface para jogar, cadastrar e consultar. Use as abas acima.
+      </footer>
+    </div>
+
+    <!-- Modal de Resultado -->
+    <div class="modal-backdrop" id="resultBackdrop">
+      <div class="modal">
+        <h3>Resultado</h3>
+        <p id="resultText" class="muted"></p>
+        <div class="row" style="justify-content:center; margin-top:8px">
+          <button id="newAttempt">Nova tentativa</button>
+          <button class="secondary" id="closeResult">Fechar</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const api = location.origin
+      const els = {
+        status: document.getElementById('status'),
+        // Play
+        userSelect: document.getElementById('userSelect'),
+        reloadUsers: document.getElementById('reloadUsers'),
+        selectedUserInfo: document.getElementById('selectedUserInfo'),
+        startAttempt: document.getElementById('startAttempt'),
+        getScore: document.getElementById('getScore'),
+        attemptInfo: document.getElementById('attemptInfo'),
+        qlist: document.getElementById('qlist'),
+        // Manage
+        userName: document.getElementById('userName'),
+        createUser: document.getElementById('createUser'),
+        qText: document.getElementById('qText'),
+        answers: document.getElementById('answers'),
+        addAnswer: document.getElementById('addAnswer'),
+        createQuestion: document.getElementById('createQuestion'),
+        // Lookup
+        lookupUser: document.getElementById('lookupUser'),
+        loadUserAttempts: document.getElementById('loadUserAttempts'),
+        attemptList: document.getElementById('attemptList'),
+        ranking: document.getElementById('ranking'),
+        // Modal
+        resultBackdrop: document.getElementById('resultBackdrop'),
+        resultText: document.getElementById('resultText'),
+        closeResult: document.getElementById('closeResult'),
+        newAttempt: document.getElementById('newAttempt'),
+      }
+
+      let currentUserId = null
+      let currentAttempt = null
+      let answeredSet = new Set()
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'))
+          btn.classList.add('active')
+          const tab = btn.getAttribute('data-tab')
+          document.querySelectorAll('section.card').forEach(s=>s.style.display='none')
+          document.getElementById('tab-' + tab).style.display='block'
+        })
+      })
+
+      async function health() {
+        try {
+          const r = await fetch(api + '/health').then(r=>r.json())
+          els.status.textContent = r.ok ? 'Online' : 'Offline'
+          els.status.classList.toggle('ok', !!r.ok)
+        } catch {
+          els.status.textContent = 'Offline'
+          els.status.classList.remove('ok')
+        }
+      }
+
+      // Load users to selects
+      async function loadUsers() {
+        const users = await fetch(api + '/users').then(r=>r.json())
+        function fillSelect(selectEl) {
+          selectEl.innerHTML = ''
+          users.forEach(u=>{
+            const o = document.createElement('option')
+            o.value = u.id
+            o.textContent = `${u.name} (#${u.id})`
+            selectEl.appendChild(o)
+          })
+        }
+        fillSelect(els.userSelect)
+        fillSelect(els.lookupUser)
+        if (users.length) {
+          currentUserId = users[0].id
+          els.userSelect.value = String(currentUserId)
+          els.lookupUser.value = String(currentUserId)
+          els.selectedUserInfo.textContent = `Selecionado: ${users[0].name} (#${users[0].id})`
+        }
+      }
+
+      els.userSelect.addEventListener('change', () => {
+        currentUserId = Number(els.userSelect.value)
+        const text = els.userSelect.options[els.userSelect.selectedIndex].text
+        els.selectedUserInfo.textContent = `Selecionado: ${text}`
+      })
+
+      function addAnswerRow(text = '', is_correct = false) {
+        const row = document.createElement('div')
+        row.className = 'row'
+        row.innerHTML = `
+          <input placeholder="Alternativa" value="${text}">
+          <label class="row" style="gap:6px"><input type="checkbox" ${is_correct ? 'checked' : ''}/> Correta</label>
+          <button class="secondary">Remover</button>
+        `
+        row.querySelector('button').onclick = () => row.remove()
+        els.answers.appendChild(row)
+      }
+
+      function getAnswersFromUI() {
+        return Array.from(els.answers.children).map(row => {
+          const [input, label] = row.querySelectorAll('input')
+          return { text: input.value, is_correct: label.checked }
+        }).filter(a => a.text.trim().length)
+      }
+
+      // Manage actions
+      async function createUser() {
+        const name = els.userName.value.trim()
+        if (!name) return alert('Informe um nome')
+        const r = await fetch(api + '/users', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name }) })
+        const data = await r.json()
+        if (!r.ok) return alert(data.error || 'Erro ao criar usuário')
+        els.userName.value = ''
+        await loadUsers()
+        alert('Usuário criado')
+      }
+
+      async function createQuestion() {
+        const text = els.qText.value.trim()
+        const answers = getAnswersFromUI()
+        if (!text || !answers.length) return alert('Preencha a pergunta e pelo menos uma alternativa')
+        const r = await fetch(api + '/questions', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text, answers }) })
+        const data = await r.json()
+        if (!r.ok) return alert(data.error || 'Erro ao criar pergunta')
+        els.qText.value=''
+        els.answers.innerHTML=''
+        addAnswerRow('Sim', false)
+        addAnswerRow('Não', true)
+        await loadQuestions()
+        alert('Pergunta criada')
+      }
+
+      // Play actions
+      function updateProgress(){
+        const pb = document.getElementById('progressBar')
+        const total = document.querySelectorAll('#qlist .question').length || 1
+        const pct = Math.min(100, Math.round((answeredSet.size/total)*100))
+        pb.style.width = pct + '%'
+      }
+
+      function showResult(score, total){
+        els.resultText.textContent = `Sua pontuação: ${score}/${total}`
+        els.resultBackdrop.style.display = 'flex'
+      }
+      function hideResult(){ els.resultBackdrop.style.display = 'none' }
+
+      async function checkComplete(){
+        const total = document.querySelectorAll('#qlist .question').length
+        if (currentAttempt && total > 0 && answeredSet.size === total){
+          const s = await fetch(api + `/attempts/${currentAttempt}/score`).then(r=>r.json())
+          showResult(s.score, s.total)
+        }
+      }
+
+      async function loadQuestions() {
+        const list = await fetch(api + '/questions').then(r=>r.json())
+        els.qlist.innerHTML = ''
+        list.forEach(q => {
+          const div = document.createElement('div')
+          div.className = 'question'
+          div.innerHTML = `<div style="font-weight:600">${q.text}</div>`
+          q.answers.forEach(a => {
+            const btn = document.createElement('button')
+            btn.textContent = a.text
+            btn.className = 'answer-btn'
+            btn.onclick = async () => {
+              if (!currentAttempt) return alert('Inicie uma tentativa antes')
+              if (btn.dataset.locked) return
+              btn.dataset.locked = '1'
+              const resp = await fetch(`${api}/attempts/${currentAttempt}/answer`, {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({ questionId: q.id, answerId: a.id })
+              }).then(r=>r.json())
+              if (resp && resp.isCorrect) {
+                btn.classList.add('correct')
+              } else {
+                btn.classList.add('wrong')
+              }
+              answeredSet.add(q.id)
+              updateProgress()
+              els.attemptInfo.textContent = `Respondida: Q${q.id} -> A${a.id} (${resp.isCorrect ? 'Correta' : 'Errada'})`
+              checkComplete()
+            }
+            div.appendChild(btn)
+          })
+          els.qlist.appendChild(div)
+        })
+        updateProgress()
+      }
+
+      async function startAttempt() {
+        if (!currentUserId) return alert('Selecione um usuário')
+        const r = await fetch(api + '/attempts/start', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId: currentUserId }) })
+        const data = await r.json()
+        if (!r.ok) return alert(data.error || 'Erro ao iniciar tentativa')
+        currentAttempt = data.attemptId
+        answeredSet = new Set()
+        updateProgress()
+        els.attemptInfo.textContent = `Tentativa atual: ${currentAttempt}`
+      }
+
+      async function getScore() {
+        if (!currentAttempt) return alert('Sem tentativa ativa')
+        const s = await fetch(api + `/attempts/${currentAttempt}/score`).then(r=>r.json())
+        els.attemptInfo.textContent = `Pontuação: ${s.score}/${s.total}`
+      }
+
+      // Lookup actions
+      async function loadUserAttempts() {
+        const userId = Number(els.lookupUser.value)
+        if (!userId) return
+        const list = await fetch(api + `/attempts/user/${userId}`).then(r=>r.json())
+        els.attemptList.innerHTML = ''
+        list.forEach(a => {
+          const item = document.createElement('div')
+          item.className = 'question'
+          item.innerHTML = `<div>Tentativa #${a.attempt_id} · ${new Date(a.created_at).toLocaleString()} · Pontuação: ${a.score}/${a.total}</div>`
+          els.attemptList.appendChild(item)
+        })
+      }
+
+      async function loadRanking() {
+        const list = await fetch(api + '/users/ranking/top').then(r=>r.json())
+        els.ranking.innerHTML = ''
+        list.forEach((r, idx) => {
+          const item = document.createElement('div')
+          item.className = 'question'
+          item.innerHTML = `<div>#${idx+1} ${r.name} (#${r.user_id}) · tentativas: ${r.attempts} · média: ${r.avg_score}</div>`
+          els.ranking.appendChild(item)
+        })
+      }
+
+      // Inicialização
+      function initDefaults() {
+        els.answers.innerHTML = ''
+        addAnswerRow('4', true)
+        addAnswerRow('3', false)
+      }
+
+      document.getElementById('reloadUsers').onclick = loadUsers
+      els.createUser.onclick = createUser
+      els.addAnswer.onclick = () => addAnswerRow()
+      els.createQuestion.onclick = createQuestion
+      els.startAttempt.onclick = startAttempt
+      els.getScore.onclick = getScore
+      els.loadUserAttempts.onclick = loadUserAttempts
+      els.closeResult.onclick = hideResult
+      els.newAttempt.onclick = async () => { hideResult(); await startAttempt() }
+
+      health(); loadUsers(); loadQuestions(); loadRanking(); initDefaults();
+    </script>
+  </body>
+</html>
